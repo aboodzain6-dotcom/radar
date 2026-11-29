@@ -31,23 +31,23 @@ summary{padding:6px 0}
 <div class="tabs"><button id="t1">1د</button><button id="t5">5د</button><button id="t15" class="on">15د</button><button id="t60">ساعة</button></div>
 <div class="tabs"><button id="mm" class="on">شارتي + إشارات</button><button id="mt">TradingView</button></div>
 <small id="st">جاري التحميل...</small>
-<div class="c" id="mine"><canvas id="cv"></canvas></div>
+<div class="c" id="mine"><canvas id="cv"></canvas><small>▲ شراء ▼ بيع | أخضر ✓ ربحت | أحمر ✗ خسرت | أصفر ● مفتوحة</small></div>
 <div class="c" id="tvw" style="display:none;height:430px;padding:0;overflow:hidden"><div id="tv" style="height:100%"></div></div>
 <div class="c" id="sg"></div>
+<div class="c"><b>الصفقات على الشارت (آخر 400 شمعة)</b><div class="m" id="bt" style="margin:6px 0"></div><div id="tl"></div></div>
 <div class="c"><b>التنبيهات</b><div id="lg"></div></div>
-<div class="c"><b>اختبار على الشموع المحمّلة</b><div id="bt" class="m"></div></div>
 <details class="c"><summary>الإعدادات</summary>
 <input id="tok" placeholder="توكن واندا (اختياري)" type="password">
 <button class="go" id="go">تشغيل المراقبة والتنبيهات</button>
 </details>
-<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض عبر PAXG وهو يتبع سعر الذهب تقريباً.</small>
+<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض عبر PAXG وهو يتبع سعر الذهب تقريباً. النتائج على شموع سابقة وليست ضماناً.</small>
 <script>
 const $=id=>document.getElementById(id);
 let S={};try{S=JSON.parse(localStorage.getItem('s')||'{}')}catch(e){}
 S.last=S.last||{};S.log=S.log||[];
 const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'};
 const SYM={gold:['XAU_USD','PAXGUSDT','OANDA:XAUUSD'],btc:['BTC_USD','BTCUSDT','BINANCE:BTCUSDT']};
-let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',mode='mine',src='',C=[],ws=null,lastPx=0,lastTick=0,dirty=false,curSig=null,seq=0,armed=false;
+let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',mode='mine',src='',C=[],T=[],ws=null,lastPx=0,lastTick=0,dirty=false,curSig=null,seq=0,armed=false;
 $('tok').value=S.tok||'';
 function save(){S.tok=$('tok').value.trim();try{localStorage.setItem('s',JSON.stringify(S))}catch(e){}}
 function ema(a,p){const k=2/(p+1);let e=a[0];return a.map((v,i)=>(i?e=v*k+e*(1-k):e))}
@@ -95,19 +95,18 @@ function getSig(c){
 }
 function backtest(c){
  const seen={},res=[];
- for(let i=230;i<c.length-1;i++){
+ for(let i=230;i<c.length;i++){
   const s=getSig(c.slice(0,i+1));
   if(!s)continue;const k=s.side+s.id;if(seen[k])continue;seen[k]=1;
-  let out=null;
+  let out='O';
   for(let j=i+1;j<c.length;j++){
    const x=c[j];
    if(s.side==='شراء'){if(x.l<=s.sl){out='L';break}if(x.h>=s.tp){out='W';break}}
    else{if(x.h>=s.sl){out='L';break}if(x.l<=s.tp){out='W';break}}
   }
-  res.push(out);
+  res.push({i,side:s.side,entry:s.entry,sl:s.sl,tp:s.tp,res:out});
  }
- const w=res.filter(x=>x==='W').length,l=res.filter(x=>x==='L').length;
- return{n:res.length,w,l,open:res.length-w-l};
+ return res;
 }
 function setPx(p){
  const e=$('px');e.textContent=p.toFixed(2);
@@ -141,8 +140,13 @@ function analyzeNow(){
  <div class="row"><span>وقف الخسارة</span><b>${s.sl.toFixed(2)}</b></div>
  <div class="row"><span>الهدف (1:2)</span><b>${s.tp.toFixed(2)}</b></div>
  <div class="row"><span>منطقة الأوردر بلوك</span><b>${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</b></div>`:'<span class="m">لا توجد صفقة مطابقة للشروط الآن (طبيعي، الصفقات قليلة).</span>';
- const b=backtest(c),d=b.w+b.l;
- $('bt').textContent=`${b.n} صفقة على الشموع المحمّلة: ${b.w} رابحة، ${b.l} خاسرة، ${b.open} مفتوحة`+(d?` (نسبة الربح ${Math.round(b.w/d*100)}%)`:'')+'. عينة صغيرة وليست ضماناً.';
+ T=backtest(c);
+ const w=T.filter(x=>x.res==='W').length,l=T.filter(x=>x.res==='L').length,o=T.length-w-l,d=w+l;
+ $('bt').textContent=`المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
+ $('tl').innerHTML=T.length?T.slice(-10).reverse().map(x=>{
+  const ic=x.res==='W'?'✅ ربحت':x.res==='L'?'❌ خسرت':'⏳ مفتوحة';
+  return `<div class="lg">${new Date(C[x.i].t).toLocaleString()}<br><b>${x.side}</b> | دخول ${x.entry.toFixed(2)} | وقف ${x.sl.toFixed(2)} | هدف ${x.tp.toFixed(2)}<br>${ic}</div>`;
+ }).join(''):'<div class="m">لا توجد صفقات بهالفترة (طبيعي، الشروط صارمة).</div>';
  const key=asset+tf;
  if(s&&S.last[key]!==s.id){S.last[key]=s.id;save();if(armed)alarm(s)}
  dirty=true;
@@ -156,7 +160,7 @@ function draw(){
  const cl=C.map(k=>k.c),e50=ema(cl,50).slice(st),e200=ema(cl,200).slice(st);
  let hi=Math.max(...v.map(k=>k.h)),lo=Math.min(...v.map(k=>k.l));
  if(sig){hi=Math.max(hi,sig.tp,sig.sl);lo=Math.min(lo,sig.tp,sig.sl)}
- const pad=(hi-lo)*0.05||1;hi+=pad;lo-=pad;
+ const pad=(hi-lo)*0.08||1;hi+=pad;lo-=pad;
  const R=58,cw=(W-R)/N,Y=p=>H-(p-lo)/(hi-lo)*H;
  x.fillStyle='#151b23';x.fillRect(0,0,W,H);
  x.font='11px sans-serif';x.textAlign='left';x.lineWidth=1;x.strokeStyle='#222b36';
@@ -185,6 +189,22 @@ function draw(){
    x.fillStyle=col;x.fillText(p.toFixed(2),W-R+4,y+4);x.fillText(t,4,y-3);
   });
  }
+ T.forEach(tr=>{
+  if(tr.i<st||tr.i>=n)return;
+  const cx=(tr.i-st)*cw+cw/2,k=C[tr.i];
+  const col=tr.res==='W'?'#26a69a':tr.res==='L'?'#ef5350':'#ffc107';
+  const sym=tr.res==='W'?'✓':tr.res==='L'?'✗':'●';
+  x.fillStyle=col;x.textAlign='center';x.font='bold 12px sans-serif';
+  x.beginPath();
+  if(tr.side==='شراء'){
+   const y=Y(k.l)+5;x.moveTo(cx,y);x.lineTo(cx-6,y+11);x.lineTo(cx+6,y+11);x.closePath();x.fill();
+   x.fillText(sym,cx,y+25);
+  }else{
+   const y=Y(k.h)-5;x.moveTo(cx,y);x.lineTo(cx-6,y-11);x.lineTo(cx+6,y-11);x.closePath();x.fill();
+   x.fillText(sym,cx,y-15);
+  }
+ });
+ x.textAlign='left';x.font='11px sans-serif';
  const lc=C[n-1].c,ly=Y(lc),up=lc>=C[n-1].o,lcol=up?'#26a69a':'#ef5350';
  x.strokeStyle=lcol;x.lineWidth=1;x.setLineDash([2,3]);x.beginPath();x.moveTo(0,ly);x.lineTo(W-R,ly);x.stroke();x.setLineDash([]);
  x.fillStyle=lcol;x.fillRect(W-R,ly-9,R,18);x.fillStyle='#fff';x.fillText(lc.toFixed(2),W-R+4,ly+4);
@@ -232,7 +252,7 @@ function setMode(m){
  if(m==='tv')showTV();else dirty=true;
 }
 function pick(a,t){
- asset=a||asset;tf=t||tf;lastPx=0;C=[];curSig=null;
+ asset=a||asset;tf=t||tf;lastPx=0;C=[];T=[];curSig=null;
  S.asset=asset;S.tf=tf;save();
  $('bg').className=asset==='gold'?'on':'';$('bb').className=asset==='btc'?'on':'';
  ['M1','M5','M15','H1'].forEach(k=>$('t'+(k==='H1'?'60':k.slice(1))).className=tf===k?'on':'');
