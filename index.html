@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>رادار الذهب والبيتكوين</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:10px;font-family:sans-serif;background:#0b0f14;color:#e6e6e6}
+body{margin:0;padding:10px;padding-bottom:90px;font-family:sans-serif;background:#0b0f14;color:#e6e6e6}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .p{font-size:30px;font-weight:bold;transition:color .2s}
 .bd{padding:4px 10px;border-radius:20px;font-size:13px;font-weight:bold}
@@ -29,6 +29,10 @@ summary{padding:6px 0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#26a69a;margin-left:5px;animation:pl 1s infinite}
 .dot.off{background:#ef5350;animation:none}
 @keyframes pl{50%{opacity:.25}}
+#cnt{position:fixed;left:0;right:0;bottom:0;z-index:9;display:flex;justify-content:space-around;background:#0f151c;border-top:1px solid #2a3441;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+#cnt div{text-align:center;flex:1}
+#cnt b{display:block;font-size:22px;line-height:1.2}
+#cnt small{display:block;font-size:12px}
 </style></head><body>
 <div id="ban"></div>
 <div class="top"><div><div class="p" id="px">--</div><small><span class="dot off" id="dt"></span><span id="lv">...</span> | <span id="src"></span></small></div><span class="bd fl" id="tr">--</span></div>
@@ -36,7 +40,7 @@ summary{padding:6px 0}
 <div class="tabs"><button id="bg" class="on">الذهب</button><button id="bb">بيتكوين</button></div>
 <div class="tabs"><button id="t1">1د</button><button id="t5">5د</button><button id="t15" class="on">15د</button><button id="t60">ساعة</button></div>
 <small>نوع الإشارة</small>
-<div class="tabs" style="margin-top:4px"><button id="s0">أوردر بلوك</button><button id="s1">اختراق</button><button id="s2" class="on">الاثنين</button></div>
+<div class="tabs" style="margin-top:4px"><button id="s0">أوردر بلوك</button><button id="s1">اختراق + اختبار</button><button id="s2" class="on">الاثنين</button></div>
 <small>حساسية الإشارات (كل ما زادت الصفقات تقل الدقة غالباً)</small>
 <div class="tabs" style="margin-top:4px"><button id="l0">صارم</button><button id="l1" class="on">متوسط</button><button id="l2">كثير</button></div>
 <div class="tabs"><button id="mm" class="on">شارتي + إشارات</button><button id="mt">TradingView</button></div>
@@ -54,14 +58,21 @@ summary{padding:6px 0}
 <input id="tok" placeholder="توكن واندا (اختياري)" type="password">
 <button class="go" id="go">تشغيل المراقبة والتنبيهات</button>
 </details>
-<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض من عقد XAUUSDT من بينانس، وهو يتبع سعر الذهب بفرق بسيط عن واندا. النتائج على شموع سابقة وليست ضماناً. الاختراقات كثيراً ما تكون كاذبة، فاعتمد على أرقام الملخّص.</small>
+<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض من عقد XAUUSDT من بينانس، وهو يتبع سعر الذهب بفرق بسيط عن واندا. النتائج على شموع سابقة وليست ضماناً.</small>
+<div id="cnt">
+<div><b class="tg" id="cw">0</b><small>رابحة</small></div>
+<div><b class="sk" id="cl">0</b><small>خاسرة</small></div>
+<div><b id="co" style="color:#ffc107">0</b><small>مفتوحة</small></div>
+<div><b id="cp">--</b><small>نسبة الربح</small></div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 let S={};try{S=JSON.parse(localStorage.getItem('s')||'{}')}catch(e){}
 S.last=S.last||{};S.log=S.log||[];
 const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'},PER={M1:60,M5:300,M15:900,H1:3600},NVS=[40,80,120,200];
 const TVS={gold:'OANDA:XAUUSD',btc:'BINANCE:BTCUSDT'};
-const MODES=[{tr:2,pv:3,sb:40,pl:60,dp:1.2,mr:3,bl:30,bb:1.0},{tr:1,pv:2,sb:60,pl:80,dp:1.0,mr:3.5,bl:20,bb:0.8},{tr:0,pv:2,sb:80,pl:100,dp:0.8,mr:4,bl:12,bb:0.6}];
+const KB='اختراق واختبار';
+const MODES=[{tr:2,pv:3,sb:40,pl:60,dp:1.2,mr:3,bl:30,bb:1.0,rw:15,tl:0.2},{tr:1,pv:2,sb:60,pl:80,dp:1.0,mr:3.5,bl:20,bb:0.8,rw:20,tl:0.3},{tr:0,pv:2,sb:80,pl:100,dp:0.8,mr:4,bl:12,bb:0.6,rw:25,tl:0.4}];
 let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',nv=NVS.indexOf(S.nv)>=0?S.nv:80,mode='mine';
 let lvl=(S.lvl===0||S.lvl===1||S.lvl===2)?S.lvl:1,str=(S.str===0||S.str===1||S.str===2)?S.str:2;
 let src='',C=[],T=[],ws=null,lastPx=0,lastTick=0,dirty=false,curSig=null,seq=0,armed=false,fut=false;
@@ -118,19 +129,30 @@ function find(c,e50,e200,atr,P){
 }
 function findBO(c,e50,e200,atr,P){
  const n=c.length;
- if(n<P.bl+3||!trendOk(P,e50,e200,c))return null;
- for(let j=n-1;j>=n-3;j--){
+ if(n<P.bl+4||!trendOk(P,e50,e200,c))return{stage:0};
+ let stage=1,lv=null;
+ for(let j=n-2;j>=Math.max(P.bl+1,n-P.rw);j--){
   const x=c[j];let mx=-Infinity;
   for(let q=j-P.bl;q<j;q++)mx=Math.max(mx,c[q].h);
   if(!(x.c>mx&&x.c>x.o&&x.c-x.o>P.bb*atr[j]))continue;
-  const entry=x.c,sl=Math.max(x.l-0.1*atr[j],entry-2*atr[j]),risk=entry-sl;
-  if(risk<=0)continue;
+  const level=mx,tol=P.tl*atr[j];
+  let failed=false,rt=-1;
+  for(let q=j+1;q<n;q++){
+   if(c[q].c<level-0.6*atr[j]){failed=true;break}
+   if(rt<0&&c[q].l<=level+tol&&c[q].c>level){rt=q;break}
+  }
+  if(failed)continue;
+  if(rt<0){if(stage<2){stage=2;lv=level}continue}
+  if(rt<n-2)continue;
+  let minL=Infinity;for(let q=rt;q<n;q++)minL=Math.min(minL,c[q].l);
+  const entry=c[n-1].c,sl=Math.min(level-0.5*atr[j],minL-0.1*atr[j]),risk=entry-sl;
+  if(risk<=0||risk>P.mr*atr[n-1])continue;
   const tp=entry+2*risk;
-  let dead=false;for(let q=j+1;q<n;q++){if(c[q].c<sl||c[q].h>=tp)dead=true}
+  let dead=false;for(let q=rt+1;q<n;q++){if(c[q].l<=sl||c[q].h>=tp)dead=true}
   if(dead)continue;
-  return{entry,sl,tp,lo:x.l,hi:x.h,id:'B'+c[j].t,cid:String(c[j].t)};
+  return{stage:3,lv:level,sig:{entry,sl,tp,lo:level-0.2*atr[j],hi:level+tol,id:'B'+c[j].t,cid:String(c[j].t)}};
  }
- return null;
+ return{stage,lv};
 }
 const neg=c=>c.map(x=>({t:x.t,o:-x.o,h:-x.l,l:-x.h,c:-x.c}));
 function mkArr(c){const cl=c.map(x=>x.c);return{e50:ema(cl,50),e200:ema(cl,200),atr:atrOf(c)}}
@@ -142,19 +164,26 @@ function getSig(c){
   r=find(ng,B.e50,B.e200,B.atr,P).sig;if(r)return flip(r,'أوردر بلوك');
  }
  if(str!==0){
-  let r=findBO(c,A.e50,A.e200,A.atr,P);if(r)return{kind:'اختراق',side:'شراء',...r};
-  r=findBO(ng,B.e50,B.e200,B.atr,P);if(r)return flip(r,'اختراق');
+  let r=findBO(c,A.e50,A.e200,A.atr,P).sig;if(r)return{kind:KB,side:'شراء',...r};
+  r=findBO(ng,B.e50,B.e200,B.atr,P).sig;if(r)return flip(r,KB);
  }
  return null;
 }
 function dtxt(st,side){const w=side==='شراء'?'قاع':'قمة';return ['الاتجاه ما بيسمح بصفقة '+side,'الاتجاه مناسب، بانتظار كسر '+w+' سابقة (سحب سيولة)','صار سحب سيولة، بانتظار شمعة قوية بعده','صارت الشمعة القوية، بانتظار رجوع السعر لمنطقة الأوردر بلوك','الشروط كاملة'][st]}
+function btxt(r,side){
+ const hs=side==='شراء'?'سقف':'قاع';
+ if(r.stage===0)return 'الاتجاه ما بيسمح بصفقة '+side;
+ if(r.stage===1)return 'الاتجاه مناسب، بانتظار شمعة قوية بتسكّر برا '+hs+' آخر شموع (اختراق)';
+ if(r.stage===2){const L=side==='شراء'?r.lv:-r.lv;return 'صار اختراق عند <b>'+L.toFixed(2)+'</b>، بانتظار رجوع السعر لاختبار هالمستوى (ما في دخول لسا)'}
+ return 'الاختبار تم، الشروط كاملة';
+}
 function renderDiag(c){
  const P=MODES[lvl],A=mkArr(c),ng=neg(c),B=mkArr(ng);
  const b=find(c,A.e50,A.e200,A.atr,P).stage,s=find(ng,B.e50,B.e200,B.atr,P).stage;
- const w=c.slice(-P.bl),hh=Math.max(...w.map(x=>x.h)),ll=Math.min(...w.map(x=>x.l)),pr=C[C.length-1].c;
+ const rb=findBO(c,A.e50,A.e200,A.atr,P),rs=findBO(ng,B.e50,B.e200,B.atr,P);
  $('ds').innerHTML=`<b>حالة السوق الآن</b>
- <div class="lg">أوردر بلوك - شراء: ${dtxt(b,'شراء')}<br>أوردر بلوك - بيع: ${dtxt(s,'بيع')}</div>
- <div class="lg">اختراق: أعلى سقف آخر ${P.bl} شمعة <b>${hh.toFixed(2)}</b> (${pr>hh?'السعر فوقه':'يبعد '+(hh-pr).toFixed(2)})<br>أدنى قاع <b>${ll.toFixed(2)}</b> (${pr<ll?'السعر تحته':'يبعد '+(pr-ll).toFixed(2)})<br><span class="m">الاختراق بيحتاج شمعة سكّرت برا السقف أو القاع بجسم قوي وباتجاه الترند.</span></div>`;
+ <div class="lg"><b>أوردر بلوك</b><br>شراء: ${dtxt(b,'شراء')}<br>بيع: ${dtxt(s,'بيع')}</div>
+ <div class="lg"><b>اختراق + اختبار</b><br>شراء: ${btxt(rb,'شراء')}<br>بيع: ${btxt(rs,'بيع')}</div>`;
 }
 function backtest(c){
  const seen={},res=[];
@@ -198,10 +227,11 @@ function analyzeNow(){
  const t=$('tr');t.textContent='اتجاه '+trend;t.className='bd '+(trend==='صاعد'?'up':trend==='هابط'?'dn':'fl');
  const s=getSig(c);curSig=s;
  renderDiag(c);
- $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'};font-size:18px">صفقة ${s.side} (${s.kind})</b>${stk(s)}<div class="m">${s.kind==='اختراق'?'شمعة الاختراق':'منطقة الأوردر بلوك'}: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</div>`:'<span class="m">لا توجد صفقة الآن. شوف "حالة السوق" فوق لتعرف شو ناقص.</span>';
+ $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'};font-size:18px">صفقة ${s.side} (${s.kind})</b>${stk(s)}<div class="m">${s.kind===KB?'منطقة اختبار المستوى':'منطقة الأوردر بلوك'}: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</div>`:'<span class="m">لا توجد صفقة الآن. شوف "حالة السوق" فوق لتعرف شو ناقص.</span>';
  T=backtest(c);
  const w=T.filter(x=>x.res==='W').length,l=T.filter(x=>x.res==='L').length,o=T.length-w-l,d=w+l;
- $('bt').textContent=`${['أوردر بلوك','اختراق','الاثنين'][str]} / ${['صارم','متوسط','كثير'][lvl]}: المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
+ $('bt').textContent=`${['أوردر بلوك','اختراق + اختبار','الاثنين'][str]} / ${['صارم','متوسط','كثير'][lvl]}: المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
+ $('cw').textContent=w;$('cl').textContent=l;$('co').textContent=o;$('cp').textContent=d?Math.round(w/d*100)+'%':'--';
  $('tl').innerHTML=T.length?T.slice(-10).reverse().map(x=>{
   const ic=x.res==='W'?'✅ ربحت':x.res==='L'?'❌ خسرت':'⏳ مفتوحة';
   return `<div class="lg"><span class="m">${new Date(tms((C[x.i]||{}).t)).toLocaleString()}</span><br><b>${x.side} (${x.kind})</b>${stk(x)}${ic}</div>`;
