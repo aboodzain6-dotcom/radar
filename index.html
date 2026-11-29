@@ -31,7 +31,7 @@ summary{padding:6px 0}
 <div class="tabs"><button id="t1">1د</button><button id="t5">5د</button><button id="t15" class="on">15د</button><button id="t60">ساعة</button></div>
 <div class="tabs"><button id="mm" class="on">شارتي + إشارات</button><button id="mt">TradingView</button></div>
 <small id="st">جاري التحميل...</small>
-<div class="c" id="mine"><canvas id="cv"></canvas><small>▲ شراء ▼ بيع | أخضر ✓ ربحت | أحمر ✗ خسرت | أصفر ● مفتوحة</small></div>
+<div class="c" id="mine"><canvas id="cv"></canvas><small>▲ شراء ▼ بيع | أخضر ✓ ربحت | أحمر ✗ خسرت | أصفر ● مفتوحة | المربع تحت السعر = وقت إغلاق الشمعة</small></div>
 <div class="c" id="tvw" style="display:none;height:430px;padding:0;overflow:hidden"><div id="tv" style="height:100%"></div></div>
 <div class="c" id="sg"></div>
 <div class="c"><b>الصفقات على الشارت (آخر 400 شمعة)</b><div class="m" id="bt" style="margin:6px 0"></div><div id="tl"></div></div>
@@ -45,7 +45,7 @@ summary{padding:6px 0}
 const $=id=>document.getElementById(id);
 let S={};try{S=JSON.parse(localStorage.getItem('s')||'{}')}catch(e){}
 S.last=S.last||{};S.log=S.log||[];
-const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'};
+const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'},PER={M1:60,M5:300,M15:900,H1:3600};
 const SYM={gold:['XAU_USD','PAXGUSDT','OANDA:XAUUSD'],btc:['BTC_USD','BTCUSDT','BINANCE:BTCUSDT']};
 let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',mode='mine',src='',C=[],T=[],ws=null,lastPx=0,lastTick=0,dirty=false,curSig=null,seq=0,armed=false;
 $('tok').value=S.tok||'';
@@ -208,6 +208,11 @@ function draw(){
  const lc=C[n-1].c,ly=Y(lc),up=lc>=C[n-1].o,lcol=up?'#26a69a':'#ef5350';
  x.strokeStyle=lcol;x.lineWidth=1;x.setLineDash([2,3]);x.beginPath();x.moveTo(0,ly);x.lineTo(W-R,ly);x.stroke();x.setLineDash([]);
  x.fillStyle=lcol;x.fillRect(W-R,ly-9,R,18);x.fillStyle='#fff';x.fillText(lc.toFixed(2),W-R+4,ly+4);
+ const t0=typeof C[n-1].t==='number'?C[n-1].t:Date.parse(C[n-1].t);
+ const rem=Math.max(0,Math.ceil((t0+PER[tf]*1000-Date.now())/1000));
+ const cd=String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0');
+ const cy=(ly+9+16>H)?ly-9-16:ly+9;
+ x.fillStyle=lcol;x.fillRect(W-R,cy,R,16);x.fillStyle='#fff';x.fillText(cd,W-R+4,cy+12);
  x.fillStyle='#42a5f5';x.fillText('EMA50',4,12);x.fillStyle='#ffb74d';x.fillText('EMA200',54,12);
 }
 function closeWS(){if(ws){const w=ws;ws=null;try{w.close()}catch(e){}}}
@@ -272,6 +277,7 @@ setInterval(()=>{if(mode==='mine'&&dirty){dirty=false;draw()}},250);
 setInterval(()=>{
  const a=Math.round((Date.now()-lastTick)/1000),ok=lastTick&&a<(src==='OANDA'?15:20);
  $('dt').className='dot'+(ok?'':' off');$('lv').textContent=ok?'مباشر':'متوقف منذ '+a+'ث';
+ if(mode==='mine')dirty=true;
 },1000);
 setInterval(()=>{if(src==='OANDA')load()},5000);
 setInterval(analyzeNow,30000);
