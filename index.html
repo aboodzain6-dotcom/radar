@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رادار الذهب والبيتكوين</title>
+<style>
+body{margin:0;padding:12px;font-family:sans-serif;background:#0f1419;color:#e6e6e6}
+.c{background:#1a212b;border-radius:12px;padding:12px;margin-bottom:10px}
+select,input,button{width:100%;padding:10px;margin:4px 0;border-radius:8px;border:0;font-size:16px}
+button{background:#2e7d32;color:#fff;font-weight:bold}
+.buy{border:2px solid #2e7d32}.sell{border:2px solid #c62828}
+#ban{display:none;background:#f9a825;color:#000;font-weight:bold;padding:14px;border-radius:12px;margin-bottom:10px}
+small{color:#9aa}
+</style></head><body>
+<h3>رادار الذهب والبيتكوين</h3>
+<div id="ban"></div>
+<div class="c">
+<select id="asset"><option value="gold">الذهب</option><option value="btc">بيتكوين</option></select>
+<select id="tf"><option value="M15">15 دقيقة</option><option value="H1">ساعة</option></select>
+<input id="tok" placeholder="توكن واندا (اختياري)" type="password">
+<button id="go">تشغيل المراقبة</button>
+<small id="st">متوقف</small>
+</div>
+<div class="c" id="out">اضغط تشغيل المراقبة</div>
+<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً.</small>
+<script>
+const $=id=>document.getElementById(id);
+const S=JSON.parse(localStorage.getItem('s')||'{}');S.last=S.last||{};
+$('tok').value=S.tok||'';
+function save(){S.tok=$('tok').value.trim();localStorage.setItem('s',JSON.stringify(S))}
+function ema(a,p){const k=2/(p+1);let e=a[0];return a.map((v,i)=>(i?e=v*k+e*(1-k):e))}
+function atrOf(c){return ema(c.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-c[i-1].c),Math.abs(x.l-c[i-1].c)):x.h-x.l),14)}
+async function oanda(inst,g){
+ const r=await fetch(`https://api-fxpractice.oanda.com/v3/instruments/${inst}/candles?granularity=${g}&count=400&price=M`,{headers:{Authorization:'Bearer '+S.tok}});
+ if(!r.ok)throw new Error('oanda '+r.status);
+ return (await r.json()).candles.filter(x=>x.complete).map(x=>({t:x.time,o:+x.mid.o,h:+x.mid.h,l:+x.mid.l,c:+x.mid.c}));
+}
+async function bin(sym,g){
+ const iv={M15:'15m',H1:'1h'}[g];
+ const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=${iv}&limit=400`);
+ if(!r.ok)throw new Error('data '+r.status);
+ return (await r.json()).slice(0,-1).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
+}
+let src='';
+async function getData(){
+ const g=$('tf').value,m={gold:['XAU_USD','PAXGUSDT'],btc:['BTC_USD','BTCUSDT']}[$('asset').value];
+ if(S.tok){try{const d=await oanda(m[0],g);src='OANDA';return d}catch(e){}}
+ src='مصدر مجاني '+m[1];return bin(m[1],g);
+}
+function find(c,e50,e200,atr){
+ const n=c.length;
+ if(!(e50[n-1]>e200[n-1]&&c[n-1].c>e200[n-1]))return null;
+ const lows=[];
+ for(let k=3;k<n-3;k++){let ok=true;for(let j=1;j<=3;j++)if(c[k].l>=c[k-j].l||c[k].l>=c[k+j].l){ok=false;break}if(ok)lows.push(k)}
+ for(let s=n-4;s>=n-40;s--){
+  const p=lows.filter(k=>k<s-3&&k>s-60).pop();
+  if(p===undefined)continue;
+  if(!(c[s].l<c[p].l&&c[s].c>c[p].l))continue;
+  for(let d=s+1;d<=Math.min(s+8,n-2);d++){
+   if(c[d].c>c[d].o&&c[d].c-c[d].o>1.2*atr[d]){
+    let j=d-1;while(j>=s&&c[j].c>=c[j].o)j--;
+    if(j<s)continue;
+    const lo=c[j].l,hi=c[j].h,L=c[n-1];
+    let dead=false;for(let q=d+1;q<n;q++)if(c[q].c<lo)dead=true;
+    if(dead||L.l>hi||L.c<lo)continue;
+    const entry=L.c,sl=lo-0.2*atr[n-1],risk=entry-sl;
+    if(risk<=0||risk>3*atr[n-1])continue;
+    return{entry,sl,tp:entry+2*risk,lo,hi,id:String(c[j].t)};
+   }
+  }
+ }
+ return null;
+}
+function scan(c){const cl=c.map(x=>x.c);return find(c,ema(cl,50),ema(cl,200),atrOf(c))}
+function analyze(c){
+ const cl=c.map(x=>x.c),n=c.length,e50=ema(cl,50)[n-1],e200=ema(cl,200)[n-1];
+ const trend=e50>e200&&cl[n-1]>e200?'صاعد':(e50<e200&&cl[n-1]<e200?'هابط':'عرضي');
+ let sig=null;const b=scan(c);
+ if(b)sig={side:'شراء',...b};
+ else{
+  const ng=c.map(x=>({t:x.t,o:-x.o,h:-x.l,l:-x.h,c:-x.c})),r=scan(ng);
+  if(r)sig={side:'بيع',entry:-r.entry,sl:-r.sl,tp:-r.tp,lo:-r.hi,hi:-r.lo,id:r.id};
+ }
+ return{price:cl[n-1],trend,sig};
+}
+function beep(){
+ try{const a=new (window.AudioContext||window.webkitAudioContext)();
+ [0,0.4,0.8].forEach(t=>{const o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start(a.currentTime+t);o.stop(a.currentTime+t+0.25)})}catch(e){}
+ if(navigator.vibrate)navigator.vibrate([400,200,400,200,400]);
+}
+function alarm(s){
+ const t=`صفقة ${s.side} ${$('asset').selectedOptions[0].text} | دخول ${s.entry.toFixed(2)} | وقف ${s.sl.toFixed(2)} | هدف ${s.tp.toFixed(2)}`;
+ $('ban').style.display='block';$('ban').textContent=t;beep();
+ try{new Notification('صفقة جديدة',{body:t})}catch(e){}
+}
+function render(r){
+ const s=r.sig;
+ $('out').className='c'+(s?(s.side==='شراء'?' buy':' sell'):'');
+ $('out').innerHTML=`السعر: <b>${r.price.toFixed(2)}</b><br>الاتجاه: <b>${r.trend}</b><br><small>${src}</small><hr>`+
+ (s?`<b>صفقة ${s.side}</b><br>دخول: ${s.entry.toFixed(2)}<br>وقف الخسارة: ${s.sl.toFixed(2)}<br>الهدف (1:2): ${s.tp.toFixed(2)}<br><small>منطقة الأوردر بلوك: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</small>`:'لا توجد صفقة مطابقة للشروط الآن، وهذا طبيعي (الصفقات قليلة).');
+}
+async function tick(){
+ try{
+  const r=analyze(await getData());render(r);
+  $('st').textContent='آخر تحديث: '+new Date().toLocaleTimeString();
+  const key=$('asset').value;
+  if(r.sig&&S.last[key]!==r.sig.id){S.last[key]=r.sig.id;save();alarm(r.sig)}
+ }catch(e){$('st').textContent='خطأ: '+e.message}
+}
+let timer=null;
+$('go').onclick=async()=>{
+ save();
+ try{await Notification.requestPermission()}catch(e){}
+ try{await navigator.wakeLock.request('screen')}catch(e){}
+ beep();clearInterval(timer);tick();timer=setInterval(tick,30000);
+ $('go').textContent='المراقبة شغالة (أبقِ الشاشة مفتوحة)';
+};
+</script></body></html>
