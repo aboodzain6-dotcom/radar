@@ -15,6 +15,7 @@ body{margin:0;padding:10px;font-family:sans-serif;background:#0b0f14;color:#e6e6
 .tabs button.on{background:#1565c0;color:#fff}
 canvas{width:100%;height:320px;display:block}
 #ban{display:none;background:#f9a825;color:#000;font-weight:bold;padding:12px;border-radius:12px;margin-bottom:10px;font-size:17px;line-height:1.8}
+#al{display:block;color:#f9a825;font-size:13px;margin-bottom:8px}
 .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #222b36}
 .lg{font-size:14px;padding:8px 0;border-bottom:1px solid #222b36;line-height:1.8}
 .stk{font-size:17px;line-height:1.9;margin:4px 0}
@@ -31,8 +32,11 @@ summary{padding:6px 0}
 </style></head><body>
 <div id="ban"></div>
 <div class="top"><div><div class="p" id="px">--</div><small><span class="dot off" id="dt"></span><span id="lv">...</span> | <span id="src"></span></small></div><span class="bd fl" id="tr">--</span></div>
+<small id="al">التنبيهات متوقفة: افتح الإعدادات واضغط تشغيل المراقبة والتنبيهات.</small>
 <div class="tabs"><button id="bg" class="on">الذهب</button><button id="bb">بيتكوين</button></div>
 <div class="tabs"><button id="t1">1د</button><button id="t5">5د</button><button id="t15" class="on">15د</button><button id="t60">ساعة</button></div>
+<small>نوع الإشارة</small>
+<div class="tabs" style="margin-top:4px"><button id="s0">أوردر بلوك</button><button id="s1">اختراق</button><button id="s2" class="on">الاثنين</button></div>
 <small>حساسية الإشارات (كل ما زادت الصفقات تقل الدقة غالباً)</small>
 <div class="tabs" style="margin-top:4px"><button id="l0">صارم</button><button id="l1" class="on">متوسط</button><button id="l2">كثير</button></div>
 <div class="tabs"><button id="mm" class="on">شارتي + إشارات</button><button id="mt">TradingView</button></div>
@@ -42,6 +46,7 @@ summary{padding:6px 0}
 <small id="wn"></small><br>
 <small>▲ شراء ▼ بيع | أخضر ✓ ربحت | أحمر ✗ خسرت | أصفر ● مفتوحة | المربع تحت السعر = وقت إغلاق الشمعة</small></div>
 <div class="c" id="tvw" style="display:none;height:430px;padding:0;overflow:hidden"><div id="tv" style="height:100%"></div></div>
+<div class="c" id="ds"></div>
 <div class="c" id="sg"></div>
 <div class="c"><b>الصفقات على الشارت (آخر 400 شمعة)</b><div class="m" id="bt" style="margin:6px 0"></div><div id="tl"></div></div>
 <div class="c"><b>التنبيهات</b><div id="lg"></div></div>
@@ -49,15 +54,16 @@ summary{padding:6px 0}
 <input id="tok" placeholder="توكن واندا (اختياري)" type="password">
 <button class="go" id="go">تشغيل المراقبة والتنبيهات</button>
 </details>
-<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض من عقد XAUUSDT من بينانس، وهو يتبع سعر الذهب بفرق بسيط عن واندا. النتائج على شموع سابقة وليست ضماناً.</small>
+<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض من عقد XAUUSDT من بينانس، وهو يتبع سعر الذهب بفرق بسيط عن واندا. النتائج على شموع سابقة وليست ضماناً. الاختراقات كثيراً ما تكون كاذبة، فاعتمد على أرقام الملخّص.</small>
 <script>
 const $=id=>document.getElementById(id);
 let S={};try{S=JSON.parse(localStorage.getItem('s')||'{}')}catch(e){}
 S.last=S.last||{};S.log=S.log||[];
 const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'},PER={M1:60,M5:300,M15:900,H1:3600},NVS=[40,80,120,200];
 const TVS={gold:'OANDA:XAUUSD',btc:'BINANCE:BTCUSDT'};
-const MODES=[{tr:2,pv:3,sb:40,pl:60,dp:1.2,mr:3},{tr:1,pv:2,sb:60,pl:80,dp:1.0,mr:3.5},{tr:0,pv:2,sb:80,pl:100,dp:0.8,mr:4}];
-let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',nv=NVS.indexOf(S.nv)>=0?S.nv:80,mode='mine',lvl=(S.lvl===0||S.lvl===1||S.lvl===2)?S.lvl:1;
+const MODES=[{tr:2,pv:3,sb:40,pl:60,dp:1.2,mr:3,bl:30,bb:1.0},{tr:1,pv:2,sb:60,pl:80,dp:1.0,mr:3.5,bl:20,bb:0.8},{tr:0,pv:2,sb:80,pl:100,dp:0.8,mr:4,bl:12,bb:0.6}];
+let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',nv=NVS.indexOf(S.nv)>=0?S.nv:80,mode='mine';
+let lvl=(S.lvl===0||S.lvl===1||S.lvl===2)?S.lvl:1,str=(S.str===0||S.str===1||S.str===2)?S.str:2;
 let src='',C=[],T=[],ws=null,lastPx=0,lastTick=0,dirty=false,curSig=null,seq=0,armed=false,fut=false;
 $('tok').value=S.tok||'';
 function save(){S.tok=$('tok').value.trim();try{localStorage.setItem('s',JSON.stringify(S))}catch(e){}}
@@ -79,18 +85,24 @@ async function bin(sym,g,f){
  const j=await r.json();if(!j.length)throw new Error('no data');
  return j.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
 }
-function find(c,e50,e200,atr,P){
+function trendOk(P,e50,e200,c){
  const n=c.length,pr=c[n-1].c;
- const ok=P.tr===2?(e50[n-1]>e200[n-1]&&pr>e200[n-1]):P.tr===1?(pr>e200[n-1]):(pr>e50[n-1]);
- if(!ok)return null;
+ return P.tr===2?(e50[n-1]>e200[n-1]&&pr>e200[n-1]):P.tr===1?(pr>e200[n-1]):(pr>e50[n-1]);
+}
+function find(c,e50,e200,atr,P){
+ const n=c.length;
+ if(!trendOk(P,e50,e200,c))return{stage:0};
+ let stage=1;
  const lows=[];
  for(let k=P.pv;k<n-P.pv;k++){let g=true;for(let j=1;j<=P.pv;j++)if(c[k].l>=c[k-j].l||c[k].l>=c[k+j].l){g=false;break}if(g)lows.push(k)}
  for(let s=n-4;s>=n-P.sb;s--){
   const p=lows.filter(k=>k<s-3&&k>s-P.pl).pop();
   if(p===undefined)continue;
   if(!(c[s].l<c[p].l&&c[s].c>c[p].l))continue;
+  stage=Math.max(stage,2);
   for(let d=s+1;d<=Math.min(s+8,n-2);d++){
    if(c[d].c>c[d].o&&c[d].c-c[d].o>P.dp*atr[d]){
+    stage=Math.max(stage,3);
     let j=d-1;while(j>=s&&c[j].c>=c[j].o)j--;
     if(j<s)continue;
     const lo=c[j].l,hi=c[j].h,L=c[n-1];
@@ -98,18 +110,51 @@ function find(c,e50,e200,atr,P){
     if(dead||L.l>hi||L.c<lo)continue;
     const entry=L.c,sl=lo-0.2*atr[n-1],risk=entry-sl;
     if(risk<=0||risk>P.mr*atr[n-1])continue;
-    return{entry,sl,tp:entry+2*risk,lo,hi,id:String(c[j].t)};
+    return{stage:4,sig:{entry,sl,tp:entry+2*risk,lo,hi,id:String(c[j].t),cid:String(c[j].t)}};
    }
   }
  }
+ return{stage};
+}
+function findBO(c,e50,e200,atr,P){
+ const n=c.length;
+ if(n<P.bl+3||!trendOk(P,e50,e200,c))return null;
+ for(let j=n-1;j>=n-3;j--){
+  const x=c[j];let mx=-Infinity;
+  for(let q=j-P.bl;q<j;q++)mx=Math.max(mx,c[q].h);
+  if(!(x.c>mx&&x.c>x.o&&x.c-x.o>P.bb*atr[j]))continue;
+  const entry=x.c,sl=Math.max(x.l-0.1*atr[j],entry-2*atr[j]),risk=entry-sl;
+  if(risk<=0)continue;
+  const tp=entry+2*risk;
+  let dead=false;for(let q=j+1;q<n;q++){if(c[q].c<sl||c[q].h>=tp)dead=true}
+  if(dead)continue;
+  return{entry,sl,tp,lo:x.l,hi:x.h,id:'B'+c[j].t,cid:String(c[j].t)};
+ }
  return null;
 }
-function scan(c){const cl=c.map(x=>x.c);return find(c,ema(cl,50),ema(cl,200),atrOf(c),MODES[lvl])}
+const neg=c=>c.map(x=>({t:x.t,o:-x.o,h:-x.l,l:-x.h,c:-x.c}));
+function mkArr(c){const cl=c.map(x=>x.c);return{e50:ema(cl,50),e200:ema(cl,200),atr:atrOf(c)}}
+function flip(r,kind){return{kind,side:'بيع',entry:-r.entry,sl:-r.sl,tp:-r.tp,lo:-r.hi,hi:-r.lo,id:r.id,cid:r.cid}}
 function getSig(c){
- let r=scan(c);if(r)return{side:'شراء',...r};
- const ng=c.map(x=>({t:x.t,o:-x.o,h:-x.l,l:-x.h,c:-x.c}));r=scan(ng);
- if(r)return{side:'بيع',entry:-r.entry,sl:-r.sl,tp:-r.tp,lo:-r.hi,hi:-r.lo,id:r.id};
+ const P=MODES[lvl],A=mkArr(c),ng=neg(c),B=mkArr(ng);
+ if(str!==1){
+  let r=find(c,A.e50,A.e200,A.atr,P).sig;if(r)return{kind:'أوردر بلوك',side:'شراء',...r};
+  r=find(ng,B.e50,B.e200,B.atr,P).sig;if(r)return flip(r,'أوردر بلوك');
+ }
+ if(str!==0){
+  let r=findBO(c,A.e50,A.e200,A.atr,P);if(r)return{kind:'اختراق',side:'شراء',...r};
+  r=findBO(ng,B.e50,B.e200,B.atr,P);if(r)return flip(r,'اختراق');
+ }
  return null;
+}
+function dtxt(st,side){const w=side==='شراء'?'قاع':'قمة';return ['الاتجاه ما بيسمح بصفقة '+side,'الاتجاه مناسب، بانتظار كسر '+w+' سابقة (سحب سيولة)','صار سحب سيولة، بانتظار شمعة قوية بعده','صارت الشمعة القوية، بانتظار رجوع السعر لمنطقة الأوردر بلوك','الشروط كاملة'][st]}
+function renderDiag(c){
+ const P=MODES[lvl],A=mkArr(c),ng=neg(c),B=mkArr(ng);
+ const b=find(c,A.e50,A.e200,A.atr,P).stage,s=find(ng,B.e50,B.e200,B.atr,P).stage;
+ const w=c.slice(-P.bl),hh=Math.max(...w.map(x=>x.h)),ll=Math.min(...w.map(x=>x.l)),pr=C[C.length-1].c;
+ $('ds').innerHTML=`<b>حالة السوق الآن</b>
+ <div class="lg">أوردر بلوك - شراء: ${dtxt(b,'شراء')}<br>أوردر بلوك - بيع: ${dtxt(s,'بيع')}</div>
+ <div class="lg">اختراق: أعلى سقف آخر ${P.bl} شمعة <b>${hh.toFixed(2)}</b> (${pr>hh?'السعر فوقه':'يبعد '+(hh-pr).toFixed(2)})<br>أدنى قاع <b>${ll.toFixed(2)}</b> (${pr<ll?'السعر تحته':'يبعد '+(pr-ll).toFixed(2)})<br><span class="m">الاختراق بيحتاج شمعة سكّرت برا السقف أو القاع بجسم قوي وباتجاه الترند.</span></div>`;
 }
 function backtest(c){
  const seen={},res=[];
@@ -122,7 +167,7 @@ function backtest(c){
    if(s.side==='شراء'){if(x.l<=s.sl){out='L';break}if(x.h>=s.tp){out='W';break}}
    else{if(x.h>=s.sl){out='L';break}if(x.l<=s.tp){out='W';break}}
   }
-  res.push({i,side:s.side,entry:s.entry,sl:s.sl,tp:s.tp,res:out});
+  res.push({i,side:s.side,kind:s.kind,entry:s.entry,sl:s.sl,tp:s.tp,res:out});
  }
  return res;
 }
@@ -137,13 +182,13 @@ function beep(){
  if(navigator.vibrate)navigator.vibrate([400,200,400,200,400]);
 }
 function renderLog(){
- $('lg').innerHTML=S.log.length?S.log.map(l=>`<div class="lg"><span class="m">${new Date(l.t).toLocaleString()}</span><br><b>${l.a} - ${l.side}</b>${stk(l)}</div>`).join(''):'<div class="m">لا توجد تنبيهات بعد</div>';
+ $('lg').innerHTML=S.log.length?S.log.map(l=>`<div class="lg"><span class="m">${new Date(l.t).toLocaleString()}</span><br><b>${l.a} - ${l.side}${l.kind?' ('+l.kind+')':''}</b>${stk(l)}</div>`).join(''):'<div class="m">لا توجد تنبيهات بعد</div>';
 }
 function alarm(s){
  const a=asset==='gold'?'الذهب':'بيتكوين';
- S.log.unshift({t:Date.now(),a,side:s.side,entry:s.entry,sl:s.sl,tp:s.tp});S.log=S.log.slice(0,20);save();renderLog();
- $('ban').style.display='block';$('ban').innerHTML=`صفقة ${s.side} - ${a}<br>${plain(s)}`;beep();
- try{new Notification('صفقة '+s.side+' - '+a,{body:`دخول: ${s.entry.toFixed(2)}\nستوب: ${s.sl.toFixed(2)}\nالهدف: ${s.tp.toFixed(2)}`})}catch(e){}
+ S.log.unshift({t:Date.now(),a,side:s.side,kind:s.kind,entry:s.entry,sl:s.sl,tp:s.tp});S.log=S.log.slice(0,20);save();renderLog();
+ $('ban').style.display='block';$('ban').innerHTML=`صفقة ${s.side} (${s.kind}) - ${a}<br>${plain(s)}`;beep();
+ try{new Notification('صفقة '+s.side+' ('+s.kind+') - '+a,{body:`دخول: ${s.entry.toFixed(2)}\nستوب: ${s.sl.toFixed(2)}\nالهدف: ${s.tp.toFixed(2)}`})}catch(e){}
 }
 function analyzeNow(){
  if(C.length<235)return;
@@ -152,15 +197,16 @@ function analyzeNow(){
  const trend=e50>e200&&cl[n-1]>e200?'صاعد':(e50<e200&&cl[n-1]<e200?'هابط':'عرضي');
  const t=$('tr');t.textContent='اتجاه '+trend;t.className='bd '+(trend==='صاعد'?'up':trend==='هابط'?'dn':'fl');
  const s=getSig(c);curSig=s;
- $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'};font-size:18px">صفقة ${s.side}</b>${stk(s)}<div class="m">منطقة الأوردر بلوك: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</div>`:'<span class="m">لا توجد صفقة مطابقة للشروط الآن. جرّب مستوى حساسية أعلى أو فريم أصغر.</span>';
+ renderDiag(c);
+ $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'};font-size:18px">صفقة ${s.side} (${s.kind})</b>${stk(s)}<div class="m">${s.kind==='اختراق'?'شمعة الاختراق':'منطقة الأوردر بلوك'}: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</div>`:'<span class="m">لا توجد صفقة الآن. شوف "حالة السوق" فوق لتعرف شو ناقص.</span>';
  T=backtest(c);
  const w=T.filter(x=>x.res==='W').length,l=T.filter(x=>x.res==='L').length,o=T.length-w-l,d=w+l;
- $('bt').textContent=`مستوى ${['صارم','متوسط','كثير'][lvl]}: المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
+ $('bt').textContent=`${['أوردر بلوك','اختراق','الاثنين'][str]} / ${['صارم','متوسط','كثير'][lvl]}: المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
  $('tl').innerHTML=T.length?T.slice(-10).reverse().map(x=>{
   const ic=x.res==='W'?'✅ ربحت':x.res==='L'?'❌ خسرت':'⏳ مفتوحة';
-  return `<div class="lg"><span class="m">${new Date(tms((C[x.i]||{}).t)).toLocaleString()}</span><br><b>${x.side}</b>${stk(x)}${ic}</div>`;
- }).join(''):'<div class="m">لا توجد صفقات بهالفترة بهالمستوى.</div>';
- const key=asset+tf+lvl;
+  return `<div class="lg"><span class="m">${new Date(tms((C[x.i]||{}).t)).toLocaleString()}</span><br><b>${x.side} (${x.kind})</b>${stk(x)}${ic}</div>`;
+ }).join(''):'<div class="m">لا توجد صفقات بهالفترة بهالإعدادات.</div>';
+ const key=asset+tf+lvl+str;
  if(s&&S.last[key]!==s.id){S.last[key]=s.id;save();if(armed)alarm(s)}
  dirty=true;
 }
@@ -189,7 +235,7 @@ function draw(){
  }
  x.textAlign='left';
  if(sig){
-  const oi=C.findIndex(k=>String(k.t)===sig.id)-st,x0=Math.max(0,oi)*cw;
+  const oi=C.findIndex(k=>String(k.t)===sig.cid)-st,x0=Math.max(0,oi)*cw;
   x.fillStyle='rgba(255,193,7,0.18)';x.fillRect(x0,Y(sig.hi),W-R-x0,Math.max(2,Y(sig.lo)-Y(sig.hi)));
  }
  v.forEach((k,i)=>{
@@ -290,6 +336,11 @@ function setLvl(i){
  [0,1,2].forEach(k=>$('l'+k).className=lvl===k?'on':'');
  analyzeNow();
 }
+function setStr(i){
+ str=i;S.str=i;save();
+ [0,1,2].forEach(k=>$('s'+k).className=str===k?'on':'');
+ analyzeNow();
+}
 function pick(a,t){
  asset=a||asset;tf=t||tf;lastPx=0;C=[];T=[];curSig=null;
  S.asset=asset;S.tf=tf;S.nv=nv;save();
@@ -301,17 +352,20 @@ function zoom(d){
  let i=NVS.indexOf(nv)+d;i=Math.max(0,Math.min(NVS.length-1,i));
  nv=NVS[i];S.nv=nv;save();dirty=true;
 }
+async function wl(){try{await navigator.wakeLock.request('screen')}catch(e){}}
 $('bg').onclick=()=>pick('gold');$('bb').onclick=()=>pick('btc');
 $('t1').onclick=()=>pick(null,'M1');$('t5').onclick=()=>pick(null,'M5');
 $('t15').onclick=()=>pick(null,'M15');$('t60').onclick=()=>pick(null,'H1');
 $('l0').onclick=()=>setLvl(0);$('l1').onclick=()=>setLvl(1);$('l2').onclick=()=>setLvl(2);
+$('s0').onclick=()=>setStr(0);$('s1').onclick=()=>setStr(1);$('s2').onclick=()=>setStr(2);
 $('mm').onclick=()=>setMode('mine');$('mt').onclick=()=>setMode('tv');
 $('zo').onclick=()=>zoom(1);$('zi').onclick=()=>zoom(-1);
 $('go').onclick=async()=>{
  save();armed=true;
  try{await Notification.requestPermission()}catch(e){}
- try{await navigator.wakeLock.request('screen')}catch(e){}
- beep();$('go').textContent='المراقبة شغالة (أبقِ الشاشة مفتوحة)';
+ wl();beep();
+ $('al').style.display='none';
+ $('go').textContent='المراقبة شغالة (أبقِ الشاشة مفتوحة)';
 };
 setInterval(()=>{if(mode==='mine'&&dirty){dirty=false;draw()}},250);
 setInterval(()=>{
@@ -321,8 +375,10 @@ setInterval(()=>{
 },1000);
 setInterval(()=>{if(src==='OANDA')load()},5000);
 setInterval(analyzeNow,30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();if(armed)wl()}});
 window.onresize=()=>{dirty=true};
-renderLog();[0,1,2].forEach(k=>$('l'+k).className=lvl===k?'on':'');pick(asset,tf);
+renderLog();
+[0,1,2].forEach(k=>{$('l'+k).className=lvl===k?'on':'';$('s'+k).className=str===k?'on':''});
+pick(asset,tf);
 if(S.mode==='tv')setMode('tv');
 </script></body></html>
