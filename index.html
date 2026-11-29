@@ -14,11 +14,15 @@ body{margin:0;padding:10px;font-family:sans-serif;background:#0b0f14;color:#e6e6
 .tabs button{flex:1;padding:10px 2px;border:0;border-radius:8px;background:#222b36;color:#ccc;font-size:14px}
 .tabs button.on{background:#1565c0;color:#fff}
 canvas{width:100%;height:320px;display:block}
-#ban{display:none;background:#f9a825;color:#000;font-weight:bold;padding:12px;border-radius:12px;margin-bottom:10px}
+#ban{display:none;background:#f9a825;color:#000;font-weight:bold;padding:12px;border-radius:12px;margin-bottom:10px;font-size:17px;line-height:1.8}
 .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #222b36}
-.lg{font-size:13px;padding:6px 0;border-bottom:1px solid #222b36}
+.lg{font-size:14px;padding:8px 0;border-bottom:1px solid #222b36;line-height:1.8}
+.stk{font-size:17px;line-height:1.9;margin:4px 0}
+.sk{color:#ef5350}.tg{color:#26a69a}
 input,button.go{width:100%;padding:10px;margin:4px 0;border-radius:8px;border:0;font-size:16px}
 button.go{background:#2e7d32;color:#fff;font-weight:bold}
+.zb{display:flex;gap:6px;margin-top:6px}
+.zb button{flex:1;padding:8px;border:0;border-radius:8px;background:#222b36;color:#ddd;font-size:14px}
 small,.m{color:#8a96a3;font-size:12px}
 summary{padding:6px 0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#26a69a;margin-left:5px;animation:pl 1s infinite}
@@ -31,7 +35,10 @@ summary{padding:6px 0}
 <div class="tabs"><button id="t1">1د</button><button id="t5">5د</button><button id="t15" class="on">15د</button><button id="t60">ساعة</button></div>
 <div class="tabs"><button id="mm" class="on">شارتي + إشارات</button><button id="mt">TradingView</button></div>
 <small id="st">جاري التحميل...</small>
-<div class="c" id="mine"><canvas id="cv"></canvas><small>▲ شراء ▼ بيع | أخضر ✓ ربحت | أحمر ✗ خسرت | أصفر ● مفتوحة | المربع تحت السعر = وقت إغلاق الشمعة</small></div>
+<div class="c" id="mine"><canvas id="cv"></canvas>
+<div class="zb"><button id="zo">تبعيد −</button><button id="zi">تقريب +</button></div>
+<small id="wn"></small><br>
+<small>▲ شراء ▼ بيع | أخضر ✓ ربحت | أحمر ✗ خسرت | أصفر ● مفتوحة | المربع تحت السعر = وقت إغلاق الشمعة</small></div>
 <div class="c" id="tvw" style="display:none;height:430px;padding:0;overflow:hidden"><div id="tv" style="height:100%"></div></div>
 <div class="c" id="sg"></div>
 <div class="c"><b>الصفقات على الشارت (آخر 400 شمعة)</b><div class="m" id="bt" style="margin:6px 0"></div><div id="tl"></div></div>
@@ -40,27 +47,34 @@ summary{padding:6px 0}
 <input id="tok" placeholder="توكن واندا (اختياري)" type="password">
 <button class="go" id="go">تشغيل المراقبة والتنبيهات</button>
 </details>
-<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض عبر PAXG وهو يتبع سعر الذهب تقريباً. النتائج على شموع سابقة وليست ضماناً.</small>
+<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض من عقد XAUUSDT من بينانس، وهو يتبع سعر الذهب بفرق بسيط عن واندا. النتائج على شموع سابقة وليست ضماناً.</small>
 <script>
 const $=id=>document.getElementById(id);
 let S={};try{S=JSON.parse(localStorage.getItem('s')||'{}')}catch(e){}
 S.last=S.last||{};S.log=S.log||[];
-const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'},PER={M1:60,M5:300,M15:900,H1:3600};
-const SYM={gold:['XAU_USD','PAXGUSDT','OANDA:XAUUSD'],btc:['BTC_USD','BTCUSDT','BINANCE:BTCUSDT']};
-let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',mode='mine',src='',C=[],T=[],ws=null,lastPx=0,lastTick=0,dirty=false,curSig=null,seq=0,armed=false;
+const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'},PER={M1:60,M5:300,M15:900,H1:3600},NVS=[40,80,120,200];
+const TVS={gold:'OANDA:XAUUSD',btc:'BINANCE:BTCUSDT'};
+let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',nv=NVS.indexOf(S.nv)>=0?S.nv:80,mode='mine';
+let src='',C=[],T=[],ws=null,lastPx=0,lastTick=0,dirty=false,curSig=null,seq=0,armed=false,fut=false;
 $('tok').value=S.tok||'';
 function save(){S.tok=$('tok').value.trim();try{localStorage.setItem('s',JSON.stringify(S))}catch(e){}}
 function ema(a,p){const k=2/(p+1);let e=a[0];return a.map((v,i)=>(i?e=v*k+e*(1-k):e))}
 function atrOf(c){return ema(c.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-c[i-1].c),Math.abs(x.l-c[i-1].c)):x.h-x.l),14)}
+function tms(t){return typeof t==='number'?t:Date.parse(t)}
+function lab(t){const d=new Date(tms(t)),p=n=>String(n).padStart(2,'0');return tf==='H1'?(d.getDate()+'/'+(d.getMonth()+1)+' '+p(d.getHours())+':00'):p(d.getHours())+':'+p(d.getMinutes())}
+function stk(s){return `<div class="stk">دخول: <b>${s.entry.toFixed(2)}</b><br><span class="sk">ستوب: <b>${s.sl.toFixed(2)}</b></span><br><span class="tg">الهدف: <b>${s.tp.toFixed(2)}</b></span></div>`}
+function plain(s){return `دخول: ${s.entry.toFixed(2)}<br>ستوب: ${s.sl.toFixed(2)}<br>الهدف: ${s.tp.toFixed(2)}`}
 async function oanda(inst,g){
  const r=await fetch(`https://api-fxpractice.oanda.com/v3/instruments/${inst}/candles?granularity=${g}&count=400&price=M`,{headers:{Authorization:'Bearer '+S.tok}});
  if(!r.ok)throw new Error('oanda '+r.status);
  return (await r.json()).candles.map(x=>({t:x.time,o:+x.mid.o,h:+x.mid.h,l:+x.mid.l,c:+x.mid.c}));
 }
-async function bin(sym,g){
- const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=${IV[g]}&limit=400`);
+async function bin(sym,g,f){
+ const u=f?'https://fapi.binance.com/fapi/v1/klines':'https://data-api.binance.vision/api/v3/klines';
+ const r=await fetch(`${u}?symbol=${sym}&interval=${IV[g]}&limit=400`);
  if(!r.ok)throw new Error('data '+r.status);
- return (await r.json()).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
+ const j=await r.json();if(!j.length)throw new Error('no data');
+ return j.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
 }
 function find(c,e50,e200,atr){
  const n=c.length;
@@ -119,14 +133,13 @@ function beep(){
  if(navigator.vibrate)navigator.vibrate([400,200,400,200,400]);
 }
 function renderLog(){
- $('lg').innerHTML=S.log.length?S.log.map(l=>`<div class="lg">${new Date(l.t).toLocaleString()}<br><b>${l.a} - ${l.side}</b> | دخول ${l.entry.toFixed(2)} | وقف ${l.sl.toFixed(2)} | هدف ${l.tp.toFixed(2)}</div>`).join(''):'<div class="m">لا توجد تنبيهات بعد</div>';
+ $('lg').innerHTML=S.log.length?S.log.map(l=>`<div class="lg"><span class="m">${new Date(l.t).toLocaleString()}</span><br><b>${l.a} - ${l.side}</b>${stk(l)}</div>`).join(''):'<div class="m">لا توجد تنبيهات بعد</div>';
 }
 function alarm(s){
  const a=asset==='gold'?'الذهب':'بيتكوين';
- const t=`صفقة ${s.side} ${a} | دخول ${s.entry.toFixed(2)} | وقف ${s.sl.toFixed(2)} | هدف ${s.tp.toFixed(2)}`;
  S.log.unshift({t:Date.now(),a,side:s.side,entry:s.entry,sl:s.sl,tp:s.tp});S.log=S.log.slice(0,20);save();renderLog();
- $('ban').style.display='block';$('ban').textContent=t;beep();
- try{new Notification('صفقة جديدة',{body:t})}catch(e){}
+ $('ban').style.display='block';$('ban').innerHTML=`صفقة ${s.side} - ${a}<br>${plain(s)}`;beep();
+ try{new Notification('صفقة '+s.side+' - '+a,{body:`دخول: ${s.entry.toFixed(2)}\nستوب: ${s.sl.toFixed(2)}\nالهدف: ${s.tp.toFixed(2)}`})}catch(e){}
 }
 function analyzeNow(){
  if(C.length<235)return;
@@ -135,38 +148,42 @@ function analyzeNow(){
  const trend=e50>e200&&cl[n-1]>e200?'صاعد':(e50<e200&&cl[n-1]<e200?'هابط':'عرضي');
  const t=$('tr');t.textContent='اتجاه '+trend;t.className='bd '+(trend==='صاعد'?'up':trend==='هابط'?'dn':'fl');
  const s=getSig(c);curSig=s;
- $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'}">صفقة ${s.side}</b>
- <div class="row"><span>الدخول</span><b>${s.entry.toFixed(2)}</b></div>
- <div class="row"><span>وقف الخسارة</span><b>${s.sl.toFixed(2)}</b></div>
- <div class="row"><span>الهدف (1:2)</span><b>${s.tp.toFixed(2)}</b></div>
- <div class="row"><span>منطقة الأوردر بلوك</span><b>${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</b></div>`:'<span class="m">لا توجد صفقة مطابقة للشروط الآن (طبيعي، الصفقات قليلة).</span>';
+ $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'};font-size:18px">صفقة ${s.side}</b>${stk(s)}<div class="m">منطقة الأوردر بلوك: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</div>`:'<span class="m">لا توجد صفقة مطابقة للشروط الآن (طبيعي، الصفقات قليلة).</span>';
  T=backtest(c);
  const w=T.filter(x=>x.res==='W').length,l=T.filter(x=>x.res==='L').length,o=T.length-w-l,d=w+l;
  $('bt').textContent=`المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
  $('tl').innerHTML=T.length?T.slice(-10).reverse().map(x=>{
   const ic=x.res==='W'?'✅ ربحت':x.res==='L'?'❌ خسرت':'⏳ مفتوحة';
-  return `<div class="lg">${new Date(C[x.i].t).toLocaleString()}<br><b>${x.side}</b> | دخول ${x.entry.toFixed(2)} | وقف ${x.sl.toFixed(2)} | هدف ${x.tp.toFixed(2)}<br>${ic}</div>`;
+  return `<div class="lg"><span class="m">${new Date(tms((C[x.i]||{}).t)).toLocaleString()}</span><br><b>${x.side}</b>${stk(x)}${ic}</div>`;
  }).join(''):'<div class="m">لا توجد صفقات بهالفترة (طبيعي، الشروط صارمة).</div>';
  const key=asset+tf;
  if(s&&S.last[key]!==s.id){S.last[key]=s.id;save();if(armed)alarm(s)}
  dirty=true;
 }
 function draw(){
- const cv=$('cv'),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=320;
+ const cv=$('cv'),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=320,PH=H-18;
  if(!W||!C.length)return;
  cv.width=W*dpr;cv.height=H*dpr;
  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.direction='ltr';
- const n=C.length,N=Math.min(80,n),st=n-N,v=C.slice(st),sig=curSig;
+ const n=C.length,N=Math.min(nv,n),st=n-N,v=C.slice(st),sig=curSig;
  const cl=C.map(k=>k.c),e50=ema(cl,50).slice(st),e200=ema(cl,200).slice(st);
  let hi=Math.max(...v.map(k=>k.h)),lo=Math.min(...v.map(k=>k.l));
  if(sig){hi=Math.max(hi,sig.tp,sig.sl);lo=Math.min(lo,sig.tp,sig.sl)}
- const pad=(hi-lo)*0.08||1;hi+=pad;lo-=pad;
- const R=58,cw=(W-R)/N,Y=p=>H-(p-lo)/(hi-lo)*H;
+ const pad=(hi-lo)*0.1||1;hi+=pad;lo-=pad;
+ const R=58,cw=(W-R)/N,Y=p=>PH-(p-lo)/(hi-lo)*PH;
  x.fillStyle='#151b23';x.fillRect(0,0,W,H);
  x.font='11px sans-serif';x.textAlign='left';x.lineWidth=1;x.strokeStyle='#222b36';
  for(let i=0;i<=4;i++){const p=lo+(hi-lo)*i/4,y=Y(p);
   x.beginPath();x.moveTo(0,y);x.lineTo(W-R,y);x.stroke();
   x.fillStyle='#6b7785';x.fillText(p.toFixed(2),W-R+4,y+4)}
+ const stp=Math.max(1,Math.round(N/5));
+ x.textAlign='center';
+ for(let i=Math.floor(stp/2);i<N;i+=stp){
+  const cx=i*cw+cw/2;
+  x.strokeStyle='#1c2430';x.beginPath();x.moveTo(cx,0);x.lineTo(cx,PH);x.stroke();
+  x.fillStyle='#8a96a3';x.fillText(lab(v[i].t),cx,H-4);
+ }
+ x.textAlign='left';
  if(sig){
   const oi=C.findIndex(k=>String(k.t)===sig.id)-st,x0=Math.max(0,oi)*cw;
   x.fillStyle='rgba(255,193,7,0.18)';x.fillRect(x0,Y(sig.hi),W-R-x0,Math.max(2,Y(sig.lo)-Y(sig.hi)));
@@ -183,63 +200,71 @@ function draw(){
   a.forEach((p,i)=>{const cx=i*cw+cw/2;i?x.lineTo(cx,Y(p)):x.moveTo(cx,Y(p))});x.stroke();
  });
  if(sig){
-  [[sig.entry,'#ffffff','دخول'],[sig.sl,'#ef5350','وقف'],[sig.tp,'#26a69a','هدف']].forEach(([p,col,t])=>{
+  [[sig.entry,'#ffffff','دخول'],[sig.sl,'#ef5350','ستوب'],[sig.tp,'#26a69a','هدف']].forEach(([p,col,t])=>{
    const y=Y(p);x.strokeStyle=col;x.lineWidth=1;x.setLineDash([5,4]);
    x.beginPath();x.moveTo(0,y);x.lineTo(W-R,y);x.stroke();x.setLineDash([]);
    x.fillStyle=col;x.fillText(p.toFixed(2),W-R+4,y+4);x.fillText(t,4,y-3);
   });
  }
+ let shown=0;
  T.forEach(tr=>{
-  if(tr.i<st||tr.i>=n)return;
+  if(tr.i<st||tr.i>=n)return;shown++;
   const cx=(tr.i-st)*cw+cw/2,k=C[tr.i];
   const col=tr.res==='W'?'#26a69a':tr.res==='L'?'#ef5350':'#ffc107';
   const sym=tr.res==='W'?'✓':tr.res==='L'?'✗':'●';
-  x.fillStyle=col;x.textAlign='center';x.font='bold 12px sans-serif';
+  x.fillStyle=col;x.textAlign='center';x.font='bold 14px sans-serif';
   x.beginPath();
   if(tr.side==='شراء'){
-   const y=Y(k.l)+5;x.moveTo(cx,y);x.lineTo(cx-6,y+11);x.lineTo(cx+6,y+11);x.closePath();x.fill();
-   x.fillText(sym,cx,y+25);
+   const y=Y(k.l)+6;x.moveTo(cx,y);x.lineTo(cx-8,y+14);x.lineTo(cx+8,y+14);x.closePath();x.fill();
+   x.fillText(sym,cx,y+30);
   }else{
-   const y=Y(k.h)-5;x.moveTo(cx,y);x.lineTo(cx-6,y-11);x.lineTo(cx+6,y-11);x.closePath();x.fill();
-   x.fillText(sym,cx,y-15);
+   const y=Y(k.h)-6;x.moveTo(cx,y);x.lineTo(cx-8,y-14);x.lineTo(cx+8,y-14);x.closePath();x.fill();
+   x.fillText(sym,cx,y-18);
   }
  });
+ $('wn').textContent=`الصفقات الظاهرة بالنافذة: ${shown} من ${T.length}`+(shown<T.length?' (اضغط تبعيد لتشوف الباقي)':'');
  x.textAlign='left';x.font='11px sans-serif';
  const lc=C[n-1].c,ly=Y(lc),up=lc>=C[n-1].o,lcol=up?'#26a69a':'#ef5350';
  x.strokeStyle=lcol;x.lineWidth=1;x.setLineDash([2,3]);x.beginPath();x.moveTo(0,ly);x.lineTo(W-R,ly);x.stroke();x.setLineDash([]);
  x.fillStyle=lcol;x.fillRect(W-R,ly-9,R,18);x.fillStyle='#fff';x.fillText(lc.toFixed(2),W-R+4,ly+4);
- const t0=typeof C[n-1].t==='number'?C[n-1].t:Date.parse(C[n-1].t);
- const rem=Math.max(0,Math.ceil((t0+PER[tf]*1000-Date.now())/1000));
+ const rem=Math.max(0,Math.ceil((tms(C[n-1].t)+PER[tf]*1000-Date.now())/1000));
  const cd=String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0');
- const cy=(ly+9+16>H)?ly-9-16:ly+9;
+ const cy=(ly+9+16>PH)?ly-9-16:ly+9;
  x.fillStyle=lcol;x.fillRect(W-R,cy,R,16);x.fillStyle='#fff';x.fillText(cd,W-R+4,cy+12);
  x.fillStyle='#42a5f5';x.fillText('EMA50',4,12);x.fillStyle='#ffb74d';x.fillText('EMA200',54,12);
 }
 function closeWS(){if(ws){const w=ws;ws=null;try{w.close()}catch(e){}}}
-function openWS(){
+function openWS(sym){
  closeWS();
- const w=new WebSocket('wss://data-stream.binance.vision/ws/'+SYM[asset][1].toLowerCase()+'@kline_'+IV[tf]);
+ const base=fut?'wss://fstream.binance.com/ws/':'wss://data-stream.binance.vision/ws/';
+ const w=new WebSocket(base+sym.toLowerCase()+'@kline_'+IV[tf]);
  ws=w;
  w.onmessage=e=>{
   let k;try{k=JSON.parse(e.data).k}catch(er){return}
   if(!k||!C.length)return;
   const b={t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c},L=C[C.length-1];
-  if(L.t===b.t)C[C.length-1]=b;else if(b.t>L.t){C.push(b);C.shift()}
+  let nw=false;
+  if(L.t===b.t)C[C.length-1]=b;else if(b.t>L.t){C.push(b);C.shift();nw=true}
   lastTick=Date.now();setPx(b.c);dirty=true;
-  if(k.x)analyzeNow();
+  if(nw||k.x)analyzeNow();
  };
  w.onclose=()=>{if(ws===w){ws=null;setTimeout(load,2000)}};
 }
 async function load(){
  const my=++seq;
  try{
-  let d=null;
-  if(S.tok){try{d=await oanda(SYM[asset][0],tf);src='OANDA'}catch(e){}}
-  if(!d){d=await bin(SYM[asset][1],tf);src='مصدر مجاني '+SYM[asset][1]}
+  let d=null,sy='',note='';
+  if(S.tok){try{d=await oanda(asset==='gold'?'XAU_USD':'BTC_USD',tf);src='OANDA';sy=''}catch(e){}}
+  if(!d){
+   if(asset==='gold'){
+    try{d=await bin('XAUUSDT',tf,true);fut=true;sy='XAUUSDT';src='ذهب XAUUSDT'}
+    catch(e){d=await bin('PAXGUSDT',tf,false);fut=false;sy='PAXGUSDT';src='ذهب (مصدر بديل)';note='عقد XAUUSDT غير متاح عندك، عم يعرض بديل قريب من سعر الذهب.'}
+   }else{d=await bin('BTCUSDT',tf,false);fut=false;sy='BTCUSDT';src='بيتكوين BTCUSDT'}
+  }
   if(my!==seq)return;
   C=d;lastTick=Date.now();setPx(C[C.length-1].c);$('src').textContent=src;
-  $('st').textContent='';analyzeNow();dirty=true;
-  if(src!=='OANDA'){if(!ws)openWS()}else closeWS();
+  $('st').textContent=note;analyzeNow();dirty=true;
+  if(src!=='OANDA'){if(!ws)openWS(sy)}else closeWS();
  }catch(e){$('st').textContent='خطأ: '+e.message}
 }
 function showTV(){
@@ -247,7 +272,7 @@ function showTV(){
  const d=document.createElement('div');d.className='tradingview-widget-container';d.style.height='100%';
  const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';d.appendChild(w);
  const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
- s.text=JSON.stringify({autosize:true,symbol:SYM[asset][2],interval:TVI[tf],timezone:'Etc/UTC',theme:'dark',style:'1',locale:'ar_AE',hide_side_toolbar:true,allow_symbol_change:false,save_image:false});
+ s.text=JSON.stringify({autosize:true,symbol:TVS[asset],interval:TVI[tf],timezone:'Etc/UTC',theme:'dark',style:'1',locale:'ar_AE',hide_side_toolbar:true,allow_symbol_change:false,save_image:false});
  d.appendChild(s);box.appendChild(d);
 }
 function setMode(m){
@@ -258,15 +283,20 @@ function setMode(m){
 }
 function pick(a,t){
  asset=a||asset;tf=t||tf;lastPx=0;C=[];T=[];curSig=null;
- S.asset=asset;S.tf=tf;save();
+ S.asset=asset;S.tf=tf;S.nv=nv;save();
  $('bg').className=asset==='gold'?'on':'';$('bb').className=asset==='btc'?'on':'';
  ['M1','M5','M15','H1'].forEach(k=>$('t'+(k==='H1'?'60':k.slice(1))).className=tf===k?'on':'');
  closeWS();load();if(mode==='tv')showTV();
+}
+function zoom(d){
+ let i=NVS.indexOf(nv)+d;i=Math.max(0,Math.min(NVS.length-1,i));
+ nv=NVS[i];S.nv=nv;save();dirty=true;
 }
 $('bg').onclick=()=>pick('gold');$('bb').onclick=()=>pick('btc');
 $('t1').onclick=()=>pick(null,'M1');$('t5').onclick=()=>pick(null,'M5');
 $('t15').onclick=()=>pick(null,'M15');$('t60').onclick=()=>pick(null,'H1');
 $('mm').onclick=()=>setMode('mine');$('mt').onclick=()=>setMode('tv');
+$('zo').onclick=()=>zoom(1);$('zi').onclick=()=>zoom(-1);
 $('go').onclick=async()=>{
  save();armed=true;
  try{await Notification.requestPermission()}catch(e){}
@@ -275,7 +305,7 @@ $('go').onclick=async()=>{
 };
 setInterval(()=>{if(mode==='mine'&&dirty){dirty=false;draw()}},250);
 setInterval(()=>{
- const a=Math.round((Date.now()-lastTick)/1000),ok=lastTick&&a<(src==='OANDA'?15:20);
+ const a=Math.round((Date.now()-lastTick)/1000),ok=lastTick&&a<(src==='OANDA'?15:25);
  $('dt').className='dot'+(ok?'':' off');$('lv').textContent=ok?'مباشر':'متوقف منذ '+a+'ث';
  if(mode==='mine')dirty=true;
 },1000);
