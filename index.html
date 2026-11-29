@@ -33,6 +33,8 @@ summary{padding:6px 0}
 <div class="top"><div><div class="p" id="px">--</div><small><span class="dot off" id="dt"></span><span id="lv">...</span> | <span id="src"></span></small></div><span class="bd fl" id="tr">--</span></div>
 <div class="tabs"><button id="bg" class="on">الذهب</button><button id="bb">بيتكوين</button></div>
 <div class="tabs"><button id="t1">1د</button><button id="t5">5د</button><button id="t15" class="on">15د</button><button id="t60">ساعة</button></div>
+<small>حساسية الإشارات (كل ما زادت الصفقات تقل الدقة غالباً)</small>
+<div class="tabs" style="margin-top:4px"><button id="l0">صارم</button><button id="l1" class="on">متوسط</button><button id="l2">كثير</button></div>
 <div class="tabs"><button id="mm" class="on">شارتي + إشارات</button><button id="mt">TradingView</button></div>
 <small id="st">جاري التحميل...</small>
 <div class="c" id="mine"><canvas id="cv"></canvas>
@@ -54,7 +56,8 @@ let S={};try{S=JSON.parse(localStorage.getItem('s')||'{}')}catch(e){}
 S.last=S.last||{};S.log=S.log||[];
 const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'},PER={M1:60,M5:300,M15:900,H1:3600},NVS=[40,80,120,200];
 const TVS={gold:'OANDA:XAUUSD',btc:'BINANCE:BTCUSDT'};
-let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',nv=NVS.indexOf(S.nv)>=0?S.nv:80,mode='mine';
+const MODES=[{tr:2,pv:3,sb:40,pl:60,dp:1.2,mr:3},{tr:1,pv:2,sb:60,pl:80,dp:1.0,mr:3.5},{tr:0,pv:2,sb:80,pl:100,dp:0.8,mr:4}];
+let asset=S.asset==='btc'?'btc':'gold',tf=IV[S.tf]?S.tf:'M15',nv=NVS.indexOf(S.nv)>=0?S.nv:80,mode='mine',lvl=(S.lvl===0||S.lvl===1||S.lvl===2)?S.lvl:1;
 let src='',C=[],T=[],ws=null,lastPx=0,lastTick=0,dirty=false,curSig=null,seq=0,armed=false,fut=false;
 $('tok').value=S.tok||'';
 function save(){S.tok=$('tok').value.trim();try{localStorage.setItem('s',JSON.stringify(S))}catch(e){}}
@@ -76,31 +79,32 @@ async function bin(sym,g,f){
  const j=await r.json();if(!j.length)throw new Error('no data');
  return j.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
 }
-function find(c,e50,e200,atr){
- const n=c.length;
- if(!(e50[n-1]>e200[n-1]&&c[n-1].c>e200[n-1]))return null;
+function find(c,e50,e200,atr,P){
+ const n=c.length,pr=c[n-1].c;
+ const ok=P.tr===2?(e50[n-1]>e200[n-1]&&pr>e200[n-1]):P.tr===1?(pr>e200[n-1]):(pr>e50[n-1]);
+ if(!ok)return null;
  const lows=[];
- for(let k=3;k<n-3;k++){let ok=true;for(let j=1;j<=3;j++)if(c[k].l>=c[k-j].l||c[k].l>=c[k+j].l){ok=false;break}if(ok)lows.push(k)}
- for(let s=n-4;s>=n-40;s--){
-  const p=lows.filter(k=>k<s-3&&k>s-60).pop();
+ for(let k=P.pv;k<n-P.pv;k++){let g=true;for(let j=1;j<=P.pv;j++)if(c[k].l>=c[k-j].l||c[k].l>=c[k+j].l){g=false;break}if(g)lows.push(k)}
+ for(let s=n-4;s>=n-P.sb;s--){
+  const p=lows.filter(k=>k<s-3&&k>s-P.pl).pop();
   if(p===undefined)continue;
   if(!(c[s].l<c[p].l&&c[s].c>c[p].l))continue;
   for(let d=s+1;d<=Math.min(s+8,n-2);d++){
-   if(c[d].c>c[d].o&&c[d].c-c[d].o>1.2*atr[d]){
+   if(c[d].c>c[d].o&&c[d].c-c[d].o>P.dp*atr[d]){
     let j=d-1;while(j>=s&&c[j].c>=c[j].o)j--;
     if(j<s)continue;
     const lo=c[j].l,hi=c[j].h,L=c[n-1];
     let dead=false;for(let q=d+1;q<n;q++)if(c[q].c<lo)dead=true;
     if(dead||L.l>hi||L.c<lo)continue;
     const entry=L.c,sl=lo-0.2*atr[n-1],risk=entry-sl;
-    if(risk<=0||risk>3*atr[n-1])continue;
+    if(risk<=0||risk>P.mr*atr[n-1])continue;
     return{entry,sl,tp:entry+2*risk,lo,hi,id:String(c[j].t)};
    }
   }
  }
  return null;
 }
-function scan(c){const cl=c.map(x=>x.c);return find(c,ema(cl,50),ema(cl,200),atrOf(c))}
+function scan(c){const cl=c.map(x=>x.c);return find(c,ema(cl,50),ema(cl,200),atrOf(c),MODES[lvl])}
 function getSig(c){
  let r=scan(c);if(r)return{side:'شراء',...r};
  const ng=c.map(x=>({t:x.t,o:-x.o,h:-x.l,l:-x.h,c:-x.c}));r=scan(ng);
@@ -148,15 +152,15 @@ function analyzeNow(){
  const trend=e50>e200&&cl[n-1]>e200?'صاعد':(e50<e200&&cl[n-1]<e200?'هابط':'عرضي');
  const t=$('tr');t.textContent='اتجاه '+trend;t.className='bd '+(trend==='صاعد'?'up':trend==='هابط'?'dn':'fl');
  const s=getSig(c);curSig=s;
- $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'};font-size:18px">صفقة ${s.side}</b>${stk(s)}<div class="m">منطقة الأوردر بلوك: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</div>`:'<span class="m">لا توجد صفقة مطابقة للشروط الآن (طبيعي، الصفقات قليلة).</span>';
+ $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'};font-size:18px">صفقة ${s.side}</b>${stk(s)}<div class="m">منطقة الأوردر بلوك: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</div>`:'<span class="m">لا توجد صفقة مطابقة للشروط الآن. جرّب مستوى حساسية أعلى أو فريم أصغر.</span>';
  T=backtest(c);
  const w=T.filter(x=>x.res==='W').length,l=T.filter(x=>x.res==='L').length,o=T.length-w-l,d=w+l;
- $('bt').textContent=`المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
+ $('bt').textContent=`مستوى ${['صارم','متوسط','كثير'][lvl]}: المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
  $('tl').innerHTML=T.length?T.slice(-10).reverse().map(x=>{
   const ic=x.res==='W'?'✅ ربحت':x.res==='L'?'❌ خسرت':'⏳ مفتوحة';
   return `<div class="lg"><span class="m">${new Date(tms((C[x.i]||{}).t)).toLocaleString()}</span><br><b>${x.side}</b>${stk(x)}${ic}</div>`;
- }).join(''):'<div class="m">لا توجد صفقات بهالفترة (طبيعي، الشروط صارمة).</div>';
- const key=asset+tf;
+ }).join(''):'<div class="m">لا توجد صفقات بهالفترة بهالمستوى.</div>';
+ const key=asset+tf+lvl;
  if(s&&S.last[key]!==s.id){S.last[key]=s.id;save();if(armed)alarm(s)}
  dirty=true;
 }
@@ -281,6 +285,11 @@ function setMode(m){
  $('mine').style.display=m==='mine'?'block':'none';$('tvw').style.display=m==='tv'?'block':'none';
  if(m==='tv')showTV();else dirty=true;
 }
+function setLvl(i){
+ lvl=i;S.lvl=i;save();
+ [0,1,2].forEach(k=>$('l'+k).className=lvl===k?'on':'');
+ analyzeNow();
+}
 function pick(a,t){
  asset=a||asset;tf=t||tf;lastPx=0;C=[];T=[];curSig=null;
  S.asset=asset;S.tf=tf;S.nv=nv;save();
@@ -295,6 +304,7 @@ function zoom(d){
 $('bg').onclick=()=>pick('gold');$('bb').onclick=()=>pick('btc');
 $('t1').onclick=()=>pick(null,'M1');$('t5').onclick=()=>pick(null,'M5');
 $('t15').onclick=()=>pick(null,'M15');$('t60').onclick=()=>pick(null,'H1');
+$('l0').onclick=()=>setLvl(0);$('l1').onclick=()=>setLvl(1);$('l2').onclick=()=>setLvl(2);
 $('mm').onclick=()=>setMode('mine');$('mt').onclick=()=>setMode('tv');
 $('zo').onclick=()=>zoom(1);$('zi').onclick=()=>zoom(-1);
 $('go').onclick=async()=>{
@@ -313,6 +323,6 @@ setInterval(()=>{if(src==='OANDA')load()},5000);
 setInterval(analyzeNow,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 window.onresize=()=>{dirty=true};
-renderLog();pick(asset,tf);
+renderLog();[0,1,2].forEach(k=>$('l'+k).className=lvl===k?'on':'');pick(asset,tf);
 if(S.mode==='tv')setMode('tv');
 </script></body></html>
