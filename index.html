@@ -56,7 +56,11 @@ summary{padding:6px 0}
 <div class="c" id="fbc"></div>
 <div class="c" id="ds"></div>
 <div class="c" id="sg"></div>
-<div class="c"><b>الصفقات على الشارت (آخر 400 شمعة)</b><div class="m" id="bt" style="margin:6px 0"></div><div class="m">الربح = السعر تعدّى الهدف بهامش صغير (0.02%). الخسارة = لمس الستوب.</div><div id="tl"></div></div>
+<div class="c"><b>سجل الصفقات الحية (ثابت)</b>
+<div class="m" style="margin:6px 0">بيسجّل كل صفقة طلعت والتطبيق مفتوح، وبيحسم نتيجتها لحظياً. الربح = السعر تعدّى الهدف بهامش 0.02%. الخسارة = لمس الستوب. اللي بيطلع والتطبيق مسكّر ما بينحسب.</div>
+<div id="ld"></div><div id="ldh" style="margin-top:8px"></div>
+<button class="go" id="lr" style="background:#444">تصفير السجل</button></div>
+<div class="c"><b>اختبار على الماضي (للتقييم فقط)</b><div class="m" id="bt" style="margin:6px 0"></div><div class="m">هاد الاختبار بيعيد الحساب على آخر 400 شمعة، فأرقامه بتتغيّر مع حركة السعر. مش مرتبط بالعدّاد تحت.</div><div id="tl"></div></div>
 <div class="c"><b>التنبيهات</b><div id="lg"></div></div>
 <details class="c"><summary>الإعدادات</summary>
 <input id="tok" placeholder="توكن واندا (اختياري)" type="password">
@@ -66,17 +70,17 @@ summary{padding:6px 0}
 <button class="go" id="cal0" style="background:#444">إلغاء المعايرة</button>
 <small id="offt"></small>
 </details>
-<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض من عقد XAUUSDT من بينانس، وسعره ممكن يختلف عن منصتك، فاستخدم المعايرة. النتائج على شموع سابقة وليست ضماناً. تقييم "أقوى نقطة فيبو" تقديري وليس ضماناً لانعكاس السعر.</small>
+<small>تحليل آلي تعليمي وليس نصيحة مالية. جرّب على ديمو أولاً. الذهب بدون توكن واندا يُعرض من عقد XAUUSDT من بينانس، وسعره ممكن يختلف عن منصتك، فاستخدم المعايرة. النتائج ليست ضماناً. تقييم "أقوى نقطة فيبو" تقديري وليس ضماناً لانعكاس السعر. التطبيق بيشتغل وهو مفتوح فقط.</small>
 <div id="cnt">
-<div><b class="tg" id="cw">0</b><small>رابحة</small></div>
-<div><b class="sk" id="cl">0</b><small>خاسرة</small></div>
+<div><b class="tg" id="cw">0</b><small>رابحة اليوم</small></div>
+<div><b class="sk" id="cl">0</b><small>خاسرة اليوم</small></div>
 <div><b id="co" style="color:#ffc107">0</b><small>مفتوحة</small></div>
 <div><b id="cp">--</b><small>نسبة الربح</small></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
 let S={};try{S=JSON.parse(localStorage.getItem('s')||'{}')}catch(e){}
-S.last=S.last||{};S.log=S.log||[];
+S.last=S.last||{};S.log=S.log||[];S.led=S.led||[];
 const IV={M1:'1m',M5:'5m',M15:'15m',H1:'1h'},TVI={M1:'1',M5:'5',M15:'15',H1:'60'},PER={M1:60,M5:300,M15:900,H1:3600},NVS=[40,80,120,200];
 const TVS={gold:'OANDA:XAUUSD',btc:'BINANCE:BTCUSDT'};
 const KB='اختراق واختبار';
@@ -95,6 +99,53 @@ function lab(t){const d=new Date(tms(t)),p=n=>String(n).padStart(2,'0');return t
 function stk(s){return `<div class="stk">دخول: <b>${s.entry.toFixed(2)}</b><br><span class="sk">ستوب: <b>${s.sl.toFixed(2)}</b></span><br><span class="tg">الهدف: <b>${s.tp.toFixed(2)}</b></span></div>`}
 function plain(s){return `دخول: ${s.entry.toFixed(2)}<br>ستوب: ${s.sl.toFixed(2)}<br>الهدف: ${s.tp.toFixed(2)}`}
 function adj(k){return off?{t:k.t,o:k.o+off,h:k.h+off,l:k.l+off,c:k.c+off}:k}
+function dayKey(ts){const d=new Date(ts),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function addLed(s){
+ const k=asset+'|'+tf+'|'+s.side+'|'+s.id;
+ if(S.led.some(x=>x.k===k))return;
+ const now=Date.now();
+ S.led.push({k,a:asset,tf,side:s.side,kind:s.kind,entry:s.entry,sl:s.sl,tp:s.tp,t:now,d:dayKey(now),res:'O'});
+ if(S.led.length>400)S.led.shift();
+ save();
+}
+function chk(x,hi,lo){
+ const mg=Math.abs(x.entry)*0.0002;
+ if(x.side==='شراء'){if(lo<=x.sl)return 'L';if(hi>=x.tp+mg)return 'W'}
+ else{if(hi>=x.sl)return 'L';if(lo<=x.tp-mg)return 'W'}
+ return null;
+}
+function resolveLed(p){
+ let ch=false;
+ S.led.forEach(x=>{
+  if(x.res!=='O'||x.a!==asset)return;
+  const r=chk(x,p,p);if(r){x.res=r;x.rt=Date.now();ch=true}
+ });
+ if(ch){save();renderLed()}
+}
+function resolveLedC(){
+ if(!C.length)return;
+ let ch=false;
+ S.led.forEach(x=>{
+  if(x.res!=='O'||x.a!==asset)return;
+  for(let q=0;q<C.length;q++){
+   const k=C[q];if(tms(k.t)<x.t-60000)continue;
+   const r=chk(x,k.h,k.l);if(r){x.res=r;x.rt=Date.now();ch=true;break}
+  }
+ });
+ if(ch){save();renderLed()}
+}
+function renderLed(){
+ const td=dayKey(Date.now()),L=S.led,tdv=L.filter(x=>x.d===td);
+ const w=tdv.filter(x=>x.res==='W').length,l=tdv.filter(x=>x.res==='L').length,o=tdv.filter(x=>x.res==='O').length,dd=w+l;
+ $('cw').textContent=w;$('cl').textContent=l;$('co').textContent=o;$('cp').textContent=dd?Math.round(w/dd*100)+'%':'--';
+ $('ld').innerHTML=tdv.length?`<div class="lg"><b>اليوم: ✅ ${w} ربحت | ❌ ${l} خسرت | ⏳ ${o} مفتوحة</b></div>`+tdv.slice().reverse().slice(0,20).map(x=>{
+  const ic=x.res==='W'?'✅ ربحت':x.res==='L'?'❌ خسرت':'⏳ مفتوحة';
+  return `<div class="lg"><span class="m">${new Date(x.t).toLocaleTimeString()} | ${x.a==='gold'?'الذهب':'بيتكوين'} ${x.tf==='H1'?'ساعة':x.tf.slice(1)+'د'}</span><br><b>${x.side} (${x.kind})</b>${stk(x)}${ic}</div>`;
+ }).join(''):'<div class="m">لا توجد صفقات مسجّلة اليوم لسا.</div>';
+ const by={};L.forEach(x=>{if(x.d===td)return;const b=by[x.d]=by[x.d]||{w:0,l:0,o:0};if(x.res==='W')b.w++;else if(x.res==='L')b.l++;else b.o++});
+ const ds=Object.keys(by).sort().reverse().slice(0,7);
+ $('ldh').innerHTML=ds.length?'<b>أيام سابقة</b>'+ds.map(d=>`<div class="lg">${d}: ✅ ${by[d].w} | ❌ ${by[d].l} | ⏳ ${by[d].o}</div>`).join(''):'';
+}
 async function oanda(inst,g){
  const r=await fetch(`https://api-fxpractice.oanda.com/v3/instruments/${inst}/candles?granularity=${g}&count=400&price=M`,{headers:{Authorization:'Bearer '+S.tok}});
  if(!r.ok)throw new Error('oanda '+r.status);
@@ -300,13 +351,14 @@ function analyzeNow(){
  const trend=e50>e200&&cl[n-1]>e200?'صاعد':(e50<e200&&cl[n-1]<e200?'هابط':'عرضي');
  const t=$('tr');t.textContent='اتجاه '+trend;t.className='bd '+(trend==='صاعد'?'up':trend==='هابط'?'dn':'fl');
  const s=getSig(c);curSig=s;
+ if(s)addLed(s);
+ resolveLedC();renderLed();
  FIB=fibCalc(c,s);renderFib();
  renderDiag(c);
  $('sg').innerHTML=s?`<b style="color:${s.side==='شراء'?'#26a69a':'#ef5350'};font-size:18px">صفقة ${s.side} (${s.kind})</b>${stk(s)}<div class="m">${s.kind===KB?'منطقة اختبار المستوى':'منطقة الأوردر بلوك'}: ${s.lo.toFixed(2)} - ${s.hi.toFixed(2)}</div>`:'<span class="m">لا توجد صفقة الآن. شوف "حالة السوق" فوق لتعرف شو ناقص.</span>';
  T=backtest(c);
  const w=T.filter(x=>x.res==='W').length,l=T.filter(x=>x.res==='L').length,o=T.length-w-l,d=w+l;
  $('bt').textContent=`${['أوردر بلوك','اختراق + اختبار','الاثنين'][str]} / ${['صارم','متوسط','كثير'][lvl]}: المجموع ${T.length} صفقة | ربحت ${w} | خسرت ${l} | لسا مفتوحة ${o}`+(d?` | نسبة الربح ${Math.round(w/d*100)}%`:'');
- $('cw').textContent=w;$('cl').textContent=l;$('co').textContent=o;$('cp').textContent=d?Math.round(w/d*100)+'%':'--';
  $('tl').innerHTML=T.length?T.slice(-10).reverse().map(x=>{
   const ic=x.res==='W'?'✅ ربحت':x.res==='L'?'❌ خسرت':'⏳ مفتوحة';
   const ex=x.side==='شراء'?'أعلى سعر وصله':'أدنى سعر وصله';
@@ -422,6 +474,7 @@ function openWS(sym){
   let nw=false;
   if(L.t===b.t)C[C.length-1]=b;else if(b.t>L.t){C.push(b);C.shift();nw=true}
   lastTick=Date.now();setPx(b.c);dirty=true;
+  resolveLed(b.c);
   if(nw||k.x)analyzeNow();
  };
  w.onclose=()=>{if(ws===w){ws=null;setTimeout(load,2000)}};
@@ -444,7 +497,7 @@ async function load(){
   off=(asset==='gold'&&src!=='OANDA')?(S.off||0):0;
   rawLast=d[d.length-1].c;
   C=d.map(adj);lastTick=Date.now();setPx(C[C.length-1].c);$('src').textContent=src+(off?' (معايَر)':'');
-  $('st').textContent=note;offTxt();analyzeNow();dirty=true;
+  $('st').textContent=note;offTxt();resolveLedC();analyzeNow();dirty=true;
   if(src!=='OANDA'){if(!ws)openWS(sy)}else closeWS();
  }catch(e){$('st').textContent='خطأ: '+e.message}
 }
@@ -502,6 +555,7 @@ $('cal').onclick=()=>{
 };
 $('cal0').onclick=()=>{S.off=0;save();load()};
 $('fb').onclick=()=>{S.fib=(S.fib===false);save();updFb();dirty=true};
+$('lr').onclick=()=>{if(confirm('تصفير سجل الصفقات الحية؟')){S.led=[];save();renderLed()}};
 $('bg').onclick=()=>pick('gold');$('bb').onclick=()=>pick('btc');
 $('t1').onclick=()=>pick(null,'M1');$('t5').onclick=()=>pick(null,'M5');
 $('t15').onclick=()=>pick(null,'M15');$('t60').onclick=()=>pick(null,'H1');
@@ -517,9 +571,10 @@ setInterval(()=>{
 },1000);
 setInterval(()=>{if(src==='OANDA')load()},5000);
 setInterval(analyzeNow,30000);
+setInterval(renderLed,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();if(armed)wl()}});
 window.onresize=()=>{dirty=true};
-renderLog();updFb();
+renderLog();renderLed();updFb();
 if(window.Notification&&Notification.permission==='granted')setArmed();
 [0,1,2].forEach(k=>{$('l'+k).className=lvl===k?'on':'';$('s'+k).className=str===k?'on':''});
 pick(asset,tf);
